@@ -1,4 +1,3 @@
-
 :root {
     --dark: #171714;
     --cream: #f5f2eb;
@@ -1526,3 +1525,49 @@ body {
 .cinematic-section { height: auto; min-height: 0; }
 .process, .process-item h3 { color: #080808; }
 .product-number { color: #080808; }
+
+/* =========================================
+   PERBAIKAN ANIMASI & MOBILE
+========================================= */
+:root { --nav-h: 90px; }
+@media (max-width: 700px) { :root { --nav-h: 75px; } }
+
+/* Stage = tinggi layar - navbar (svh = stabil saat address bar HP bergerak) */
+.cinematic-section { height: auto; min-height: 0; }
+.cinematic-stage {
+    height: calc(100vh - var(--nav-h));
+    height: calc(100svh - var(--nav-h));
+    min-height: 480px;
+}
+@media (max-width: 700px) {
+    .cinematic-section,
+    .cinematic-stage {
+        height: calc(100vh - var(--nav-h));
+        height: calc(100svh - var(--nav-h));
+        min-height: 480px;
+    }
+    .cinematic-section { height: auto; min-height: 0; }
+    .product-card:nth-child(2),
+    .product-card:nth-child(3) { transition-delay: 0s; }
+}
+
+/* Pemusatan teks dipegang GSAP (yPercent) */
+.cinematic-content { transform: none; }
+.cinematic-slide,
+.cinematic-image,
+.cinematic-content { backface-visibility: hidden; }
+
+/* Mode tanpa animasi: semua slide tetap terbaca */
+.cin-static .cinematic-stage { height: auto; }
+.cin-static .cinematic-slide {
+    position: relative;
+    visibility: visible;
+    opacity: 1;
+    min-height: 70svh;
+}
+.cin-static .cinematic-image { transform: none; }
+.cin-static .cinematic-content {
+    visibility: visible;
+    opacity: 1;
+    transform: translateY(-50%);
+}

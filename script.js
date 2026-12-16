@@ -100,28 +100,25 @@
     ===================================== */
 
     const heroImage = $(".hero-image img");
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
 
-    if (heroImage && !prefersReducedMotion) {
+    if (heroImage && !prefersReducedMotion && !isTouch) {
         let ticking = false;
 
         window.addEventListener("scroll", () => {
             if (ticking) return;
-
             ticking = true;
 
             window.requestAnimationFrame(() => {
-                const scrollPosition = window.scrollY;
+                const y = window.scrollY;
 
-                if (scrollPosition < window.innerHeight) {
-                    heroImage.style.transform =
-                        `translateY(${scrollPosition * 0.12}px)`;
+                if (y < window.innerHeight) {
+                    heroImage.style.setProperty("--hero-shift", `${y * 0.12}px`);
                 }
 
                 ticking = false;
             });
-        }, {
-            passive: true
-        });
+        }, { passive: true });
     }
 
     /* =====================================
@@ -263,195 +260,118 @@
         const stage = $(".cinematic-stage");
         const slides = $$(".cinematic-slide");
         const progressLine = $(".progress-line");
+        const navbarEl = $(".navbar");
 
-        if (
-            !section ||
-            !stage ||
-            slides.length === 0 ||
-            prefersReducedMotion
-        ) {
-            return;
-        }
+        if (!section || !stage || slides.length === 0) return;
 
         const gsap = window.gsap;
         const ScrollTrigger = window.ScrollTrigger;
 
-        if (!gsap || !ScrollTrigger) {
-            console.warn(
-                "GSAP atau ScrollTrigger belum berhasil dimuat."
-            );
-
-            slides.forEach((slide, index) => {
-                slide.style.opacity = index === 0 ? "1" : "0";
-            });
-
+        // Tanpa animasi (reduced motion / GSAP gagal dimuat):
+        // semua slide tampil bertumpuk biasa, tidak ada yang hilang.
+        if (prefersReducedMotion || !gsap || !ScrollTrigger) {
+            section.classList.add("cin-static");
             return;
         }
 
-        if (section.dataset.animationInitialized === "true") {
-            return;
-        }
-
+        if (section.dataset.animationInitialized === "true") return;
         section.dataset.animationInitialized = "true";
 
         gsap.registerPlugin(ScrollTrigger);
 
-        gsap.set(slides, {
-            position: "absolute",
-            inset: 0,
-            autoAlpha: 0
-        });
+        // Address bar HP naik/turun jangan memicu hitung ulang
+        ScrollTrigger.config({ ignoreMobileResize: true });
 
-        gsap.set(slides[0], {
-            autoAlpha: 1
-        });
+        // Tinggi navbar -> CSS variable (stage = layar - navbar)
+        const syncNavHeight = () => {
+            const h = navbarEl ? navbarEl.offsetHeight : 0;
+            document.documentElement.style.setProperty("--nav-h", h + "px");
+            return h;
+        };
+        syncNavHeight();
 
-        slides.forEach((slide, index) => {
+        // Posisi awal. Pemusatan vertikal teks dipegang GSAP (yPercent),
+        // bukan CSS transform, supaya tidak bentrok dan tidak "loncat".
+        slides.forEach((slide, i) => {
             const image = $(".cinematic-image", slide);
             const content = $(".cinematic-content", slide);
 
-            if (image) {
-                gsap.set(image, {
-                    scale: 1.15
-                });
-            }
-
-            if (content && index === 0) {
+            gsap.set(slide, { autoAlpha: i === 0 ? 1 : 0, zIndex: i + 1 });
+            if (image) gsap.set(image, { scale: 1.15 });
+            if (content) {
                 gsap.set(content, {
-                    y: 0,
-                    autoAlpha: 1
-                });
-            } else if (content) {
-                gsap.set(content, {
-                    y: 50,
-                    autoAlpha: 0
+                    yPercent: -50,
+                    y: i === 0 ? 0 : 60,
+                    autoAlpha: i === 0 ? 1 : 0
                 });
             }
         });
 
         const timeline = gsap.timeline({
+            defaults: { ease: "none" },
             scrollTrigger: {
                 trigger: section,
-                start: "top top",
-                end: () => `+=${window.innerHeight * (slides.length - 1)}`,
+                start: () => `top top+=${navbarEl ? navbarEl.offsetHeight : 0}`,
+                end: () => `+=${stage.offsetHeight * (slides.length - 1)}`,
                 pin: stage,
-                scrub: 0.8,
+                scrub: 0.6,
                 anticipatePin: 1,
-                invalidateOnRefresh: true
+                invalidateOnRefresh: true,
+                onRefreshInit: syncNavHeight
             }
         });
 
-        slides.forEach((slide, index) => {
+        slides.forEach((slide, i) => {
             const image = $(".cinematic-image", slide);
             const content = $(".cinematic-content", slide);
 
-            if (index === 0) {
-                if (image) {
-                    timeline.to(image, {
-                        scale: 1,
-                        duration: 1
-                    }, 0);
-                }
-
-                if (content) {
-                    timeline.to(content, {
-                        y: -30,
-                        duration: 1
-                    }, 0);
-                }
-            } else {
-                const previousSlide = slides[index - 1];
-
-                const previousImage = $(
-                    ".cinematic-image",
-                    previousSlide
-                );
-
-                const previousContent = $(
-                    ".cinematic-content",
-                    previousSlide
-                );
-
-                timeline.to(previousSlide, {
-                    autoAlpha: 0,
-                    duration: 0.8
-                });
-
-                if (previousImage) {
-                    timeline.to(previousImage, {
-                        scale: 1.1,
-                        duration: 0.8
-                    }, "<");
-                }
-
-                if (previousContent) {
-                    timeline.to(previousContent, {
-                        y: -50,
-                        autoAlpha: 0,
-                        duration: 0.5
-                    }, "<");
-                }
-
-                timeline.to(slide, {
-                    autoAlpha: 1,
-                    duration: 0.8
-                }, "<0.2");
-
-                if (image) {
-                    timeline.fromTo(
-                        image,
-                        {
-                            scale: 1.15
-                        },
-                        {
-                            scale: 1,
-                            duration: 1.2
-                        },
-                        "<"
-                    );
-                }
-
-                if (content) {
-                    timeline.to(content, {
-                        y: 0,
-                        autoAlpha: 1,
-                        duration: 0.8
-                    }, "<0.2");
-                }
+            if (i === 0) {
+                if (image) timeline.to(image, { scale: 1, duration: 1 }, 0);
+                if (content) timeline.to(content, { y: -20, duration: 1 }, 0);
+                return;
             }
+
+            const prev = slides[i - 1];
+            const prevContent = $(".cinematic-content", prev);
+
+            // Slide baru masuk DI ATAS slide lama (tanpa layar gelap di tengah)
+            timeline.fromTo(slide, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8 }, ">");
+            if (prevContent) {
+                timeline.to(prevContent, { autoAlpha: 0, y: -40, duration: 0.5 }, "<");
+            }
+            if (image) {
+                timeline.fromTo(image, { scale: 1.15 }, { scale: 1, duration: 1.2 }, "<");
+            }
+            if (content) {
+                timeline.fromTo(
+                    content,
+                    { autoAlpha: 0, y: 60 },
+                    { autoAlpha: 1, y: 0, duration: 0.7 },
+                    "<0.3"
+                );
+            }
+            // Setelah tertutup penuh, sembunyikan slide lama
+            timeline.set(prev, { autoAlpha: 0 }, ">");
+            // Jeda singkat supaya tiap slide sempat dibaca
+            timeline.to({}, { duration: 0.4 });
         });
 
         if (progressLine) {
-            gsap.set(progressLine, {
-                scaleX: 0,
-                transformOrigin: "left center"
-            });
-
-            timeline.to(progressLine, {
-                scaleX: 1,
-                duration: 0.5
-            }, 0);
+            gsap.set(progressLine, { scaleX: 0, transformOrigin: "left center" });
+            timeline.to(progressLine, { scaleX: 1, duration: timeline.duration() }, 0);
         }
 
-        window.addEventListener("load", () => {
-            ScrollTrigger.refresh();
-        }, {
-            once: true
-        });
-
-        window.addEventListener("resize", () => {
-            ScrollTrigger.refresh();
-        }, {
-            passive: true
-        });
+        // Hitung ulang hanya saat aset/font selesai dimuat.
+        // (Listener resize manual dihapus: itu penyebab loncat di HP.)
+        const refresh = () => ScrollTrigger.refresh();
+        window.addEventListener("load", refresh, { once: true });
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(refresh);
+        }
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener(
-            "DOMContentLoaded",
-            initCinematicAnimation,
-            { once: true }
-        );
+        document.addEventListener("DOMContentLoaded", initCinematicAnimation, { once: true });
     } else {
         initCinematicAnimation();
     }
